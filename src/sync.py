@@ -154,7 +154,9 @@ def handle_st_events(event, *_):
         print(f"--- [DRYRUN COMPLETE] ---\n")
     else:
         airtable.upsert_events(incoming_events)
-        if missing_ids:
+        if missing_ids and not incoming_events:
+            print("No events came back from ST, not marking anything as removed.")
+        elif missing_ids:
             removed_records = [
                 {"id": existing_id_to_record_id[mid], "fields": {"removed": True}} 
                 for mid in missing_ids

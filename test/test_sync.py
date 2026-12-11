@@ -16,8 +16,7 @@ AIRTABLE_URL = "https://api.airtable.com/v0/fake_base_id/Events"
 ST_URL = "https://api.solidarity.tech/v1/events"
 
 
-def test_st_events_deleted_in_st_get_marked_removed():
-    st_events = json.loads((Path(__file__).parent / "data" / "example_solidarity_tech_events.json").read_text())
+def run_st_sync(st_responses):
     existing = {
         "records": [
             {"id": record_id, "createdTime": "2026-11-01T00:00:00.000Z", "fields": {"actionnetwork_id": an_id}}
@@ -40,11 +39,24 @@ def test_st_events_deleted_in_st_get_marked_removed():
         return {"records": records}
 
     with requests_mock.Mocker() as mock:
-        mock.get(ST_URL, [{"json": st_events}, {"json": {"data": []}}])
+        mock.get(ST_URL, st_responses)
         mock.get(AIRTABLE_URL, json=existing)
         mock.patch(AIRTABLE_URL, json=airtable_patch)
 
         sync.handle_st_events({})
 
-    removed = [r for p in patches if "performUpsert" not in p for r in p["records"]]
+    return [r for p in patches if "performUpsert" not in p for r in p["records"]]
+
+
+def test_st_events_deleted_in_st_get_marked_removed():
+    st_events = json.loads((Path(__file__).parent / "data" / "example_solidarity_tech_events.json").read_text())
+
+    removed = run_st_sync([{"json": st_events}, {"json": {"data": []}}])
+
     assert removed == [{"id": "recDeletedInST001", "fields": {"removed": True}}]
+
+
+def test_st_api_error_does_not_mark_everything_removed():
+    removed = run_st_sync([{"status_code": 500, "json": {}}])
+
+    assert removed == []
