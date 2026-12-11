@@ -38,10 +38,7 @@ SOLIDARITY_TECH_ACCESS_TOKEN = os.environ.get('SOLIDARITY_TECH_ACCESS_TOKEN')
 if not SOLIDARITY_TECH_ACCESS_TOKEN:
     secret_id = os.environ['SOLIDARITY_TECH_SECRET_ID']
     raw_secret = SECRETSMANAGER.get_secret_value(SecretId=secret_id)
-    # Adjust key depending on whether your secret is stored as plain string or JSON dictionary
-    try:
-        secret = json.loads(raw_secret['SecretString'])
-        SOLIDARITY_TECH_ACCESS_TOKEN = secret['access_token']
+    SOLIDARITY_TECH_ACCESS_TOKEN = raw_secret['SecretString']
 
 # This is a dumb hack because I'm reusing the actionnetwork_id in Airtable for Solidarity Tech events. This allows the calendar to "just work"
 def is_integer_string(value) -> bool:
@@ -157,12 +154,14 @@ def handle_st_events(event, *_):
         print(f"--- [DRYRUN COMPLETE] ---\n")
     else:
         airtable.upsert_events(incoming_events)
-        if missing_ids:
+        if missing_ids and not incoming_events:
+            print("No events came back from ST, not marking anything as removed.")
+        elif missing_ids:
             removed_records = [
                 {"id": existing_id_to_record_id[mid], "fields": {"removed": True}} 
                 for mid in missing_ids
             ]
-            airtable.table.batch_update(removed_records)
+            airtable.batch_update(removed_records)
             print(f"Successfully marked {len(missing_ids)} deleted SolidarityTech events as removed.")
 
 
